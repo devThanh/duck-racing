@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Duck Race – Shake to Win</title>
+  <meta name="description" content="Lightweight browser Duck Race game. Join on your phone, pick a duck, and shake to win!" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230EA5E9'/%3E%3Cellipse cx='28' cy='40' rx='16' ry='10' fill='%23FFD43B'/%3E%3Ccircle cx='38' cy='25' r='10' fill='%23FFD43B'/%3E%3Cellipse cx='49' cy='27' rx='6' ry='3' fill='%23FF6B00'/%3E%3Ccircle cx='41' cy='23' r='2' fill='%23102A43'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/host.css" />
+  <link rel="stylesheet" href="./css/player.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top mode indicator bar (subtle, informative) -->
+    <header class="app-topbar">
+      <button id="brand-home-btn" class="brand-mark" type="button" title="Back to start">
+        <span class="brand-icon" id="brand-duck-icon" aria-hidden="true"></span>
+        <span class="brand-text">Duck Race</span>
+      </button>
+      <div class="topbar-right">
+        <span id="connection-mode-badge" class="mode-badge mode-badge--loading">Connecting...</span>
+      </div>
+    </header>
+
+    <!-- ==================== LANDING VIEW ==================== -->
+    <main id="view-landing" class="view view--active">
+      <section class="landing-hero">
+        <div class="hero-mascot" id="hero-mascot" aria-hidden="true"></div>
+        <h1 class="hero-title">Duck Race</h1>
+        <p class="hero-subtitle">Shake your phone to paddle faster &mdash; first duck to cross the finish line wins!</p>
+
+        <div class="landing-cards">
+          <!-- Host Card -->
+          <div class="action-card action-card--host">
+            <div class="action-card__tag">Big Screen / Laptop</div>
+            <h2>Host a Race</h2>
+            <p>Create a room, show the QR code, set the race timer, and watch up to 20 ducks race live.</p>
+            <button id="btn-create-room" class="btn btn--primary btn--lg btn--full" type="button">
+              Create Room
+            </button>
+          </div>
+
+          <!-- Player Card -->
+          <div class="action-card action-card--player">
+            <div class="action-card__tag">Phone / Player</div>
+            <h2>Join a Race</h2>
+            <p>Scan the Host's QR code or enter the Room ID below to pick your duck and start shaking.</p>
+            <form id="landing-join-form" class="landing-join-form" novalidate>
+              <label class="sr-only" for="landing-room-code">Room ID</label>
+              <input
+                id="landing-room-code"
+                class="input input--code"
+                type="text"
+                inputmode="text"
+                autocomplete="off"
+                autocapitalize="characters"
+                maxlength="6"
+                placeholder="ROOM ID (e.g. DUCK7A)"
+              />
+              <button class="btn btn--secondary btn--lg" type="submit">Join</button>
+            </form>
+          </div>
+        </div>
+
+        <p id="landing-mode-note" class="landing-mode-note hidden"></p>
+        <p id="landing-error" class="form-error hidden" role="alert"></p>
+      </section>
+    </main>
+
+    <!-- ==================== HOST VIEW ==================== -->
+    <main id="view-host" class="view hidden">
+      <!-- Host Header Bar -->
+      <section class="host-header">
+        <div class="host-room-pill">
+          <span class="host-room-pill__label">ROOM ID</span>
+          <strong id="host-room-code" class="host-room-pill__code">------</strong>
+          <button id="btn-copy-link" class="btn btn--ghost btn--sm" type="button">Copy Join Link</button>
+        </div>
+
+        <div class="host-header-metrics">
+          <div class="metric-pill">
+            <span class="metric-pill__label">Players</span>
+            <strong id="host-player-count" class="metric-pill__value">0 / 20</strong>
+          </div>
+          <div id="host-timer-pill" class="metric-pill metric-pill--timer hidden">
+            <span class="metric-pill__label">Time Left</span>
+            <strong id="host-timer-display" class="metric-pill__value">00:30</strong>
+          </div>
+        </div>
+
+        <div class="host-header-actions">
+          <button id="btn-host-sound" class="btn btn--ghost btn--sm" type="button" aria-pressed="false">
+            Sound: On
+          </button>
+          <button id="btn-host-close" class="btn btn--danger-outline btn--sm" type="button">
+            Close Room
+          </button>
+        </div>
+      </section>
+
+      <!-- Host Lobby Panel (WAITING) -->
+      <section id="host-lobby-panel" class="host-lobby">
+        <!-- Left: QR Code -->
+        <div class="card host-qr-card">
+          <h2>Scan to Join</h2>
+          <p class="card-subtitle">Players scan with their phone camera &mdash; no app or login needed.</p>
+          <div class="qr-frame">
+            <canvas id="host-qr-canvas" width="240" height="240" aria-label="Room Join QR Code"></canvas>
+          </div>
+          <div class="join-url-box">
+            <code id="host-join-url" class="join-url-text"></code>
+          </div>
+          <button id="btn-open-demo-player" class="btn btn--soft btn--sm btn--full hidden" type="button">
+            + Open Test Player Tab
+          </button>
+        </div>
+
+        <!-- Right: Duration & Participants -->
+        <div class="host-lobby-right">
+          <!-- Duration Config Card -->
+          <div class="card host-controls-card">
+            <div class="controls-header">
+              <div>
+                <h2>Race Setup</h2>
+                <p class="card-subtitle">Set the maximum race duration (up to 300 seconds / 5 minutes).</p>
+              </div>
+            </div>
+
+            <div class="duration-row">
+              <div class="duration-input-group">
+                <label class="field-label" for="host-duration-input">Max Duration</label>
+                <div class="duration-field-wrap">
+                  <input
+                    id="host-duration-input"
+                    class="input input--duration"
+                    type="number"
+                    min="1"
+                    max="300"
+                    step="1"
+                    value="30"
+                  />
+                  <div class="unit-toggle" role="group" aria-label="Duration unit">
+                    <button id="btn-unit-sec" class="unit-toggle__btn unit-toggle__btn--active" type="button" data-unit="seconds">Sec</button>
+                    <button id="btn-unit-min" class="unit-toggle__btn" type="button" data-unit="minutes">Min</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="duration-presets" aria-label="Quick duration presets">
+                <button class="chip-btn" type="button" data-preset-sec="15">15s</button>
+                <button class="chip-btn" type="button" data-preset-sec="30">30s</button>
+                <button class="chip-btn" type="button" data-preset-sec="60">60s</button>
+                <button class="chip-btn" type="button" data-preset-sec="120">2m</button>
+                <button class="chip-btn" type="button" data-preset-sec="300">5m</button>
+              </div>
+            </div>
+
+            <p id="host-duration-error" class="form-error hidden" role="alert"></p>
+
+            <div class="theme-row">
+              <span class="field-label">3D Track World</span>
+              <div class="theme-presets" role="group" aria-label="Choose 3D track theme">
+                <button class="chip-btn chip-btn--active" type="button" data-track-theme="tropical">🌴 Tropical Beach</button>
+                <button class="chip-btn" type="button" data-track-theme="lily">🌿 Forest River</button>
+                <button class="chip-btn" type="button" data-track-theme="sunset">🏜️ Desert Sandstorm</button>
+              </div>
+            </div>
+
+            <div class="start-race-bar">
+              <button id="btn-start-race" class="btn btn--success btn--xl btn--full" type="button" disabled>
+                Start Race
+              </button>
+              <p id="host-start-hint" class="start-hint">Waiting for at least 1 player to join...</p>
+            </div>
+          </div>
+
+          <!-- Participant List Card -->
+          <div class="card host-players-card">
+            <div class="players-header">
+              <h2>Joined Ducks</h2>
+              <span id="host-ready-summary" class="players-subcount">0 ready</span>
+            </div>
+            <div id="host-players-empty" class="players-empty">
+              <p>No ducks in the pool yet. Share the QR code or Room ID above!</p>
+            </div>
+            <ul id="host-players-list" class="host-players-grid" aria-live="polite"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Host Race Track Stage (COUNTDOWN, RACING, FINISHED) -->
+      <section id="host-race-stage" class="host-race-stage hidden">
+        <div class="track-shell">
+          <canvas id="race-canvas" width="960" height="480" aria-label="Live Duck Race Track"></canvas>
+
+          <!-- Countdown Overlay -->
+          <div id="host-countdown-overlay" class="stage-overlay hidden" aria-live="assertive">
+            <div class="countdown-badge">
+              <span class="countdown-label">GET READY TO SHAKE!</span>
+              <strong id="host-countdown-number" class="countdown-number">3</strong>
+            </div>
+          </div>
+
+          <!-- Winner Celebration Overlay -->
+          <div id="host-winner-overlay" class="stage-overlay stage-overlay--winner hidden" aria-live="polite">
+            <div class="winner-card">
+              <div class="winner-ribbon">🏆 WINNER 🏆</div>
+              <div id="host-winner-duck" class="winner-duck-showcase"></div>
+              <h2 id="host-winner-name" class="winner-name">Duck Name</h2>
+              <p id="host-winner-reason" class="winner-reason">First duck across the finish line!</p>
+              <div class="winner-actions">
+                <button id="btn-new-race" class="btn btn--primary btn--xl" type="button">
+                  New Race
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Local Demo Mode quick-test controls (strictly hidden in Firebase live mode) -->
+        <div id="host-demo-shake-bar" class="host-demo-bar hidden">
+          <span class="host-demo-bar__label">Local Demo Quick Shake (press Space or click a duck):</span>
+          <div id="host-demo-shake-buttons" class="host-demo-bar__buttons"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== PLAYER VIEW ==================== -->
+    <main id="view-player" class="view hidden">
+      <!-- Step 1: Join Form -->
+      <section id="player-join-panel" class="player-shell">
+        <div class="card player-card">
+          <h1 class="player-title">Join Duck Race</h1>
+          <p class="card-subtitle">Enter the Room ID, choose a nickname, and pick your duck!</p>
+
+          <form id="player-join-form" class="player-form" novalidate>
+            <div class="form-group">
+              <label class="field-label" for="player-room-input">Room ID</label>
+              <input
+                id="player-room-input"
+                class="input input--code"
+                type="text"
+                autocomplete="off"
+                autocapitalize="characters"
+                maxlength="6"
+                placeholder="e.g. DUCK7A"
+                required
+              />
+              <span id="player-room-status" class="field-hint"></span>
+            </div>
+
+            <div class="form-group">
+              <label class="field-label" for="player-nickname-input">Your Nickname</label>
+              <input
+                id="player-nickname-input"
+                class="input"
+                type="text"
+                autocomplete="nickname"
+                maxlength="16"
+                placeholder="Enter your name"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <div class="duck-picker-header">
+                <label class="field-label">Pick Your Duck</label>
+                <span id="player-duck-selected-label" class="field-hint"></span>
+              </div>
+              <div id="player-duck-grid" class="duck-grid" role="radiogroup" aria-label="Choose a duck"></div>
+            </div>
+
+            <p id="player-join-error" class="form-error hidden" role="alert"></p>
+
+            <button id="btn-player-join" class="btn btn--primary btn--xl btn--full" type="submit">
+              Join Room
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Step 2: Active Room Stage (WAITING, COUNTDOWN, RACING, FINISHED) -->
+      <section id="player-room-panel" class="player-shell hidden">
+        <div class="player-room-bar">
+          <div class="player-identity">
+            <span id="player-me-duck-icon" class="player-me-icon"></span>
+            <div>
+              <strong id="player-me-name" class="player-me-name">Player</strong>
+              <span class="player-me-room">Room <strong id="player-me-room-code">------</strong></span>
+            </div>
+          </div>
+          <button id="btn-player-leave" class="btn btn--ghost btn--sm" type="button">Leave</button>
+        </div>
+
+        <!-- Motion Sensor Card (shown in WAITING and if error occurs) -->
+        <div id="player-motion-card" class="card motion-card">
+          <div class="motion-card__top">
+            <span id="player-motion-dot" class="status-dot status-dot--idle"></span>
+            <strong id="player-motion-title">Motion Sensor Needed</strong>
+          </div>
+          <p id="player-motion-message" class="motion-card__msg">
+            Tap below to allow phone motion sensors so shaking moves your duck!
+          </p>
+          <button id="btn-enable-motion" class="btn btn--secondary btn--lg btn--full" type="button">
+            Enable Motion / Start Shaking
+          </button>
+        </div>
+
+        <!-- Race Status Area -->
+        <div class="card player-stage-card">
+          <!-- WAITING state -->
+          <div id="player-state-waiting" class="player-state">
+            <div class="player-water-pond">
+              <div id="player-waiting-duck" class="player-hero-duck"></div>
+              <div class="pond-ripple" aria-hidden="true"></div>
+            </div>
+            <h2 class="player-state-title">You're in the Lake!</h2>
+            <p class="player-state-desc">Waiting for the Host to start the race...</p>
+          </div>
+
+          <!-- COUNTDOWN state -->
+          <div id="player-state-countdown" class="player-state hidden">
+            <span class="countdown-label countdown-label--dark">GET READY!</span>
+            <strong id="player-countdown-number" class="player-countdown-num">3</strong>
+            <p class="player-state-desc">Grip your phone tightly and get ready to shake!</p>
+          </div>
+
+          <!-- RACING state -->
+          <div id="player-state-racing" class="player-state hidden">
+            <div class="player-race-top">
+              <span class="race-live-pill">RACING!</span>
+              <strong id="player-race-timer" class="player-race-timer">00:30</strong>
+            </div>
+
+            <div class="player-water-pond player-water-pond--active">
+              <div id="player-splash-burst" class="splash-burst" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div id="player-racing-duck" class="player-hero-duck player-hero-duck--racing"></div>
+              <div class="pond-ripple pond-ripple--fast" aria-hidden="true"></div>
+            </div>
+
+            <h2 class="shake-instruction">SHAKE YOUR PHONE!</h2>
+
+            <div class="shake-metrics">
+              <div class="shake-stat">
+                <span class="shake-stat__label">Shakes</span>
+                <strong id="player-shake-count" class="shake-stat__value">0</strong>
+              </div>
+              <div class="shake-stat shake-stat--mood">
+                <span class="shake-stat__label">Speed</span>
+                <strong id="player-speed-badge" class="speed-badge speed-badge--idle">Ready!</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- FINISHED state -->
+          <div id="player-state-finished" class="player-state hidden">
+            <div id="player-result-badge" class="result-badge">🏆 RACE COMPLETE</div>
+            <div id="player-result-duck" class="player-hero-duck"></div>
+            <h2 id="player-result-title" class="player-result-title">Winner!</h2>
+            <p id="player-result-subtitle" class="player-state-desc"></p>
+            <p class="player-next-round-note">Stay on this page &mdash; the Host can start a New Race anytime.</p>
+          </div>
+
+          <!-- Local Demo / Desktop QA Simulator (strictly hidden on real HTTPS Firebase play) -->
+          <div id="player-qa-sim-bar" class="qa-sim-bar hidden">
+            <span class="qa-sim-badge">Local Demo / QA Control</span>
+            <button id="btn-sim-shake" class="btn btn--amber btn--lg btn--full" type="button">
+              Simulate Phone Shake (or press Space)
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

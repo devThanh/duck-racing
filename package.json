@@ -1,0 +1,11 @@
+{
+  "name": "duck-race",
+  "version": "1.0.0",
+  "description": "Duck Race – Shake to Win: lightweight static browser giveaway & team-building game",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/race.test.mjs"
+  }
+}

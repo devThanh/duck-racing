@@ -1,0 +1,66 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      ".read": false,
+      ".write": false,
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('hostId').val() === auth.uid) || (data.exists() && data.child('hostId').val() === auth.uid))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['hostId', 'status', 'maxPlayers', 'durationSeconds', 'currentRaceId']) && newData.child('maxPlayers').val() === 20)",
+
+        "hostId": {
+          ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === 'WAITING' || newData.val() === 'COUNTDOWN' || newData.val() === 'RACING' || newData.val() === 'FINISHED')"
+        },
+        "maxPlayers": {
+          ".validate": "newData.isNumber() && newData.val() === 20"
+        },
+        "durationSeconds": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 300 && (!data.exists() || newData.val() === data.val() || data.parent().child('status').val() === 'WAITING')"
+        },
+        "currentRaceId": {
+          ".validate": "newData.isNumber() && newData.val() >= 1"
+        },
+        "raceStartedAt": {
+          ".validate": "!newData.exists() || newData.isNumber()"
+        },
+        "raceEndsAt": {
+          ".validate": "!newData.exists() || newData.isNumber()"
+        },
+        "result": {
+          ".validate": "!newData.exists() || (!data.exists() && newData.hasChildren(['winnerId', 'winnerName', 'reason']) && (newData.child('reason').val() === 'FINISH_LINE' || newData.child('reason').val() === 'TIME_LIMIT'))"
+        },
+
+        "players": {
+          "$playerId": {
+            ".write": "auth != null && (auth.uid === data.parent().parent().child('hostId').val() || (auth.uid === $playerId && (!newData.exists() || (!data.exists() && data.parent().parent().child('status').val() === 'WAITING') || data.exists())))",
+            ".validate": "!newData.exists() || newData.hasChildren(['nickname', 'duckColor', 'shakePoints', 'progress'])",
+
+            "nickname": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"
+            },
+            "duckColor": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            },
+            "shakePoints": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000 && (auth.uid === data.parent().parent().parent().child('hostId').val() || (!data.exists() && newData.val() === 0) || (data.exists() && newData.val() === data.val()) || (data.exists() && newData.val() >= data.val() && data.parent().parent().parent().child('status').val() === 'RACING'))"
+            },
+            "progress": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 105 && (auth.uid === data.parent().parent().parent().child('hostId').val() || (!data.exists() && newData.val() === 0) || (data.exists() && newData.val() === data.val()))"
+            },
+            "motionReady": {
+              ".validate": "newData.isBoolean()"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber()"
+            }
+          }
+        }
+      }
+    }
+  }
+}
